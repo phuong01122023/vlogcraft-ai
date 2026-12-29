@@ -1,102 +1,124 @@
-import os
+from google import genai
+from groq import Groq
 import streamlit as st
-from openai import OpenAI
 
-# ----------------- CẤU HÌNH GIAO DIỆN STREAMLIT -----------------
-st.set_page_config(
-    page_title="VlogCraft AI - Kịch Bản Video Đỉnh Cao",
-    page_icon="🎬",
-    layout="wide"
-)
+st.set_page_config(page_title="VlogCraft AI", page_icon="🎬", layout="wide")
 
-st.title("🎬 VlogCraft AI - Trợ Lý Kịch Bản Cho Nhà Sáng Tạo")
-st.caption("Tạo ý tưởng, kịch bản chi tiết từng cảnh (Visual + Sound ASMR) và tiêu đề giật gân chỉ trong 10 giây.")
-
-# ----------------- SIDEBAR CẤU HÌNH -----------------
+# -------------------- SIDEBAR --------------------
 with st.sidebar:
-    st.header("⚙️ Thiết Lập")
-    # Cho phép người dùng nhập API key hoặc dùng key mặc định từ biến môi trường
-    api_key_input = st.text_input(
-        "Nhập OpenAI API Key:",
-        type="password",
-        value=os.getenv("OPENAI_API_KEY", "")
+  st.header("⚙️ Thiết Lập")
+
+  groq_key = st.secrets.get("GROQ_API_KEY", "").strip()
+  gemini_key = st.secrets.get("GEMINI_API_KEY", "").strip()
+
+  if groq_key or gemini_key:
+    st.success("🔒 Đã kết nối AI Miễn Phí (Groq & Gemini)")
+  else:
+    custom_key = st.text_input(
+        "Nhập Gemini hoặc Groq API Key:", type="password"
     )
+    if custom_key.startswith("gsk_"):
+      groq_key = custom_key.strip()
+    elif custom_key.startswith("AIza"):
+      gemini_key = custom_key.strip()
 
-    st.divider()
-    st.markdown("### 💎 Nâng cấp tài khoản")
-    st.info("Bản dùng thử: 3 lượt/ngày.\nNâng cấp VIP: 99.000đ/tháng.")
+  st.divider()
+  st.subheader("💎 Nâng cấp tài khoản")
+  st.info("Bản miễn phí siêu tốc: Không giới hạn ý tưởng. Nâng cấp VIP: 99.000đ/tháng.")
 
-# ----------------- FORM NHẬP LIỆU CỦA CREATOR -----------------
-col1, col2 = st.columns([1, 1])
+# -------------------- GIAO DIỆN CHÍNH --------------------
+st.title("🎬 VlogCraft AI - Trợ Lý Kịch Bản Cho Nhà Sáng Tạo")
+st.caption("Tạo ý tưởng, kịch bản chi tiết từng cảnh (Visual + Sound ASMR) và tiêu đề giật gân chỉ trong 3 giây.")
 
+col1, col2 = st.columns(2)
 with col1:
-    topic = st.text_input("🎯 Chủ đề video của bạn:", placeholder="Ví dụ: Dạo quanh chợ đêm ẩm thực Hà Nội...")
-    platform = st.selectbox("📱 Nền tảng phát hành:", ["YouTube Video dài (10-15p)", "YouTube Shorts / TikTok (dưới 60s)", "Facebook Reels"])
+  topic = st.text_input(
+      "🎯 Chủ đề video của bạn:",
+      placeholder="Ví dụ: khám phá sài gòn, cắm trại trong rừng...",
+  )
+  platform = st.selectbox(
+      "📱 Nền tảng phát hành:",
+      [
+          "YouTube Video dài (10-15p)",
+          "TikTok / Reels / Shorts (60s)",
+          "Facebook Watch (3-5p)",
+      ],
+  )
 
 with col2:
-    style = st.selectbox(
-        "🎨 Phong cách video:", 
-        [
-            "ASMR / Tạp âm thực tế (Không lời thoại)", 
-            "POV Điện ảnh (Cinematic POV + Chữ trên màn hình)", 
-            "Kể chuyện hài hước / Giật gân", 
-            "Hướng dẫn trải nghiệm chi tiết"
-        ]
-    )
-    target_audience = st.text_input("👥 Khán giả mục tiêu:", value="Người trẻ thích du lịch, thích thư giãn")
+  style = st.selectbox(
+      "🎨 Phong cách video:",
+      [
+          "Hướng dẫn trải nghiệm chi tiết",
+          "Cinematic Vlog điện ảnh & ASMR",
+          "Kể chuyện hài hước, bắt trend",
+          "Review chân thực, góc nhìn chuyên gia",
+      ],
+  )
+  audience = st.text_input(
+      "👥 Khán giả mục tiêu:",
+      value="Người trẻ thích du lịch, thích thư giãn",
+  )
 
-generate_btn = st.button("🚀 Tạo Kịch Bản Chi Tiết Ngay", use_container_width=True)
+if st.button("🪄 Tạo Kịch Bản Chi Tiết Ngay", use_container_width=True):
+  if not topic.strip():
+    st.warning("⚠️ Bạn vui lòng nhập chủ đề video trước nhé!")
+    st.stop()
 
-# ----------------- XỬ LÝ GENERATE KỊCH BẢN -----------------
-if generate_btn:
-    if not api_key_input:
-        st.error("⚠️ Vui lòng nhập OpenAI API Key ở thanh bên trái để khởi chạy.")
-    elif not topic.strip():
-        st.warning("⚠️ Vui lòng nhập chủ đề video!")
-    else:
-        client = OpenAI(api_key=api_key_input)
+  if not groq_key and not gemini_key:
+    st.error("⚠️ Chưa có API Key miễn phí. Vui lòng nhập Groq hoặc Gemini Key ở thanh bên trái!")
+    st.stop()
 
-        system_prompt = (
-            "Bạn là một Đạo diễn & Chuyên gia Tối ưu Video triệu view trên YouTube/TikTok. "
-            "Nhiệm vụ của bạn là viết kịch bản chi tiết, giữ chân người xem từ 3 giây đầu tiên đến cuối cùng."
+  prompt = (
+      f"Bạn là Đạo diễn & Biên kịch Video triệu view chuyên nghiệp.\n"
+      f"Hãy viết kịch bản chi tiết cho video với thông tin sau:\n"
+      f"- Chủ đề: {topic}\n"
+      f"- Nền tảng: {platform}\n"
+      f"- Phong cách: {style}\n"
+      f"- Khán giả mục tiêu: {audience}\n\n"
+      "YÊU CẦU ĐẦU RA GỒM 4 PHẦN RÕ RÀNG:\n"
+      "1. 🔥 **5 Gợi ý Tiêu đề giật gân (Hook Title)** thu hút click.\n"
+      "2. 🪝 **3 giây đầu tiên (Hook mở màn)** giữ chân người xem không lướt qua.\n"
+      "3. 🎬 **Bảng phân cảnh chi tiết (Timeline | Hình ảnh Visual | Âm thanh & Sound ASMR | Lời thoại Voice-over)**.\n"
+      "4. 💡 **Mẹo quay dựng & Hashtag đề xuất**."
+  )
+
+  with st.spinner("⚡ Đang viết kịch bản siêu tốc..."):
+    script_result = ""
+
+    # 1. Ưu tiên dùng Groq Llama-3.3-70B (Siêu tốc 2 giây, miễn phí 100%)
+    if groq_key:
+      try:
+        g_client = Groq(api_key=groq_key)
+        res = g_client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.7,
         )
+        script_result = res.choices[0].message.content or ""
+      except Exception:
+        pass
 
-        user_prompt = f"""
-Hãy lên kế hoạch sản xuất video hoàn chỉnh cho chủ đề sau:
-- Chủ đề: {topic}
-- Nền tảng: {platform}
-- Phong cách: {style}
-- Khán giả mục tiêu: {target_audience}
+    # 2. Dự phòng bằng Google Gemini (Miễn phí 100%)
+    if not script_result and gemini_key:
+      g_ai = genai.Client(api_key=gemini_key)
+      for m_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash"]:
+        try:
+          res = g_ai.models.generate_content(model=m_name, contents=prompt)
+          if res.text:
+            script_result = res.text
+            break
+        except Exception:
+          continue
 
-Yêu cầu xuất ra cấu trúc rõ ràng:
-1. TOP 5 TIÊU ĐỀ HẤP DẪN & Ý TƯỞNG THUMBNAIL (Tập trung CTR cao).
-2. KỊCH BẢN CHI TIẾT TỪNG PHÂN CẢNH (Bảng gồm: Thời lượng | Hình ảnh (Visual/Góc quay) | Âm thanh/ASMR (Sound Cues) | Chữ hiển thị trên màn hình (On-screen text)).
-3. CHIẾN LƯỢC GIỮ CHÂN KHÁN GIẢ (Hook 3 giây đầu, cao trào ở đâu để không bị chán).
-4. HASHTAG VÀ MÔ TẢ CHUẨN SEO.
-"""
-
-        with st.spinner("🤖 AI đang tư duy và dựng storyboard cho bạn..."):
-            try:
-                response = client.chat.completions.create(
-                    model="gpt-4o-mini",  # Chi phí siêu rẻ, tốc độ phản hồi nhanh
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt}
-                    ],
-                    temperature=0.7
-                )
-
-                result = response.choices[0].message.content
-                st.success("✅ Đã hoàn thành kịch bản!")
-                st.markdown(result)
-
-                # Nút tải về kịch bản dạng Text
-                st.download_button(
-                    label="📥 Tải kịch bản về máy (.txt)",
-                    data=result,
-                    file_name=f"kich_ban_{topic[:20]}.txt",
-                    mime="text/plain"
-                )
-
-            except Exception as e:
-                st.error(f"Đã xảy ra lỗi: {str(e)}")
+    if script_result:
+      st.success("✅ Đã hoàn thành kịch bản!")
+      st.markdown(script_result)
+      st.download_button(
+          "📥 Tải Kịch Bản Về Máy (.txt)",
+          data=script_result.encode("utf-8"),
+          file_name="kich_ban_vlogcraft.txt",
+          mime="text/plain",
+      )
+    else:
+      st.error("⚠️ Các máy chủ AI miễn phí đang bận tạm thời, vui lòng thử lại sau ít giây!")
